@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Zainder Recovery Pro",
+  "version": "1.0.0",
+  "identifier": "com.zainder.recoverypro",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "zainder.com",
+    "copyright": "Copyright © 2026 zainder.com",
+    "shortDescription": "Recuperación forense de datos en solo lectura",
+    "longDescription": "Zainder Recovery Pro diagnostica y recupera datos de discos dañados en Windows sin escribir en el origen: triaje SMART, análisis lógico, imaging sectorial, carving y derivación a laboratorio.",
+    "icon": ["icons/icon.ico"],
+    "windows": {
+      "nsis": {
+        "installMode": "both",
+        "displayLanguageSelector": false,
+        "languages": ["Spanish", "English"]
+      }
+    }
+  }
+}

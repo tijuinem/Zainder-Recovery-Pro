@@ -1,0 +1,95 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias del frontend
+        run: npm ci
+
+      - name: Comprobar tipos y pruebas del frontend
+        run: |
+          npm run lint
+          npm test
+
+      - name: Construir frontend
+        run: npm run build
+
+      - name: Instalar toolchain de Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache de Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Formato, clippy y pruebas del motor
+        working-directory: src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: Empaquetar portable y setup NSIS
+        run: npx tauri build
+
+      - name: Preparar artefactos y checksums
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if (-not ($tag -match '^v')) { $tag = "v1.0.0" }
+          $version = $tag.TrimStart('v')
+          $out = "release-assets"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item "src-tauri/target/release/zainder-recovery-pro.exe" "$out/ZainderRecoveryPro_${version}_x64_portable.exe"
+          $setup = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $setup) { throw "No se generó el instalador NSIS" }
+          Copy-Item $setup.FullName "$out/ZainderRecoveryPro_${version}_x64_setup.exe"
+          Get-ChildItem $out -Filter *.exe | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)"
+          } | Set-Content "$out/SHA256SUMS.txt" -Encoding utf8
+          Get-Content "$out/SHA256SUMS.txt"
+
+      - name: Subir artefactos de la ejecución
+        uses: actions/upload-artifact@v4
+        with:
+          name: zainder-recovery-pro-windows-${{ github.run_number }}
+          path: |
+            release-assets/*.exe
+            release-assets/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publicar GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $assets = Get-ChildItem "release-assets" | Select-Object -ExpandProperty FullName
+          gh release create $tag $assets --title "Zainder Recovery Pro $tag" --generate-notes

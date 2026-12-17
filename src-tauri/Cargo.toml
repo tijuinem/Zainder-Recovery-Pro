@@ -1,0 +1,37 @@
+[package]
+name = "zainder-recovery-pro"
+version = "1.0.0"
+description = "Zainder Recovery Pro — Recuperación forense de datos (solo lectura)"
+license = "GPL-3.0-only"
+authors = ["zainder.com"]
+edition = "2021"
+rust-version = "1.80"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "io-util", "fs", "sync"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+sha2 = { version = "0.10", features = ["compress"] }
+hex = "0.4"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+include_dir = "0.7"
+parking_lot = "0.12"
+thiserror = "2"
+glob = "0.3"
+windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_IO", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+codegen-units = 1
+strip = true
+lto = true
+opt-level = "s"

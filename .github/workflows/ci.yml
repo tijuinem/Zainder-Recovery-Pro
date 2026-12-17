@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # El motor usa la API Win32 (windows-sys) y Tauri/WebView2, así que CI
+    # se ejecuta en Windows. En Linux no compilarían los IOCTL ni el manifiesto.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias del frontend
+        run: npm ci
+
+      - name: Comprobar tipos del frontend
+        run: npm run lint
+
+      - name: Pruebas del frontend
+        run: npm test
+
+      - name: Construir frontend (necesario para include_dir! en Rust)
+        run: npm run build
+
+      - name: Instalar toolchain de Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache de Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Formato Rust (rustfmt)
+        working-directory: src-tauri
+        run: cargo fmt --check
+
+      - name: Clippy (sin warnings)
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Pruebas
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Empaquetar aplicación y setup NSIS
+        run: npx tauri build
+
+      - name: Publicar checksums
+        run: |
+          $portable = "src-tauri/target/release/zainder-recovery-pro.exe"
+          $setup = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          $lines = @()
+          foreach ($file in @($portable, $setup.FullName)) {
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+            $name = Split-Path $file -Leaf
+            $lines += "$hash  $name"
+          }
+          $lines | Tee-Object -FilePath SHA256SUMS.txt
+
+      - name: Subir artefactos
+        uses: actions/upload-artifact@v4
+        with:
+          name: zainder-recovery-pro
+          path: |
+            src-tauri/target/release/zainder-recovery-pro.exe
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            SHA256SUMS.txt
+          if-no-files-found: error

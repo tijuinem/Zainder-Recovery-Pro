@@ -1,0 +1,30 @@
+# Dependencias y artefactos de build (generados, no versionar)
+node_modules/
+dist/
+server.js
+*.tsbuildinfo
+coverage/
+
+# Backend Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Estado local de la aplicación (base de datos, imágenes de trabajo, preferencias)
+data/
+
+# Entregables locales. Se publican como GitHub Release, no en el historial Git.
+release/
+SHA256SUMS.txt
+
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+
+# Sistema operativo / editores
+Thumbs.db
+Desktop.ini
+.DS_Store
+.idea/
+.vscode/
+*.log
