@@ -93,6 +93,11 @@ necesario y una **prioridad** orientativa.
   `ensure_path_inside_base_accepts_alternative_case_of_existing_base`; las
   pruebas se validaron con `TEMP`/`TMP` apuntando a una ruta corta 8.3 real
   (**149 pasan / 2 ignoradas**).
+- [x] **CI en verde confirmado (2026-12-17)**: run #3 de GitHub Actions sobre
+  `main` (`ac44fe1`) en `success` y sin anotaciones: `npm ci --ignore-scripts`,
+  lint, `npm test` 36/36, build del frontend, `cargo fmt --check`, clippy,
+  `cargo test` (**149 pasan / 2 ignoradas**), `npx tauri build`, checksums y
+  subida de artefactos. Verificado por el usuario en GitHub.
 
 ## Hecho en la pasada del 2026-12-15
 
