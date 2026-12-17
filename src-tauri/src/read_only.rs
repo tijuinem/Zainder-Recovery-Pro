@@ -468,7 +468,7 @@ pub fn compute_baseline_sha256(file_path: &str, capacity_bytes: u64) -> EngineRe
 pub fn ensure_path_inside_base(base_dir: &str, candidate_path: &str) -> EngineResult<String> {
     let resolved_base = resolve_path(base_dir);
     let resolved_candidate = resolve_path(candidate_path);
-    if resolved_candidate != resolved_base && !resolved_candidate.starts_with(&resolved_base) {
+    if !is_same_or_descendant(&resolved_candidate, &resolved_base) {
         return Err(EngineError::bounds_exceeded(
             "Ruta fuera del directorio permitido.",
         ));
@@ -476,12 +476,41 @@ pub fn ensure_path_inside_base(base_dir: &str, candidate_path: &str) -> EngineRe
     Ok(resolved_candidate.to_string_lossy().into_owned())
 }
 
+/// Compara rutas por componentes. En Windows no distingue mayúsculas, igual
+/// que el sistema de archivos (`C:\Users\RUNNER~1` y `C:\Users\runneradmin`
+/// pueden ser la misma carpeta).
+fn is_same_or_descendant(candidate: &Path, base: &Path) -> bool {
+    if candidate == base || candidate.starts_with(base) {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        let mut candidate_components = candidate.components();
+        for base_component in base.components() {
+            match candidate_components.next() {
+                Some(component)
+                    if component
+                        .as_os_str()
+                        .to_string_lossy()
+                        .eq_ignore_ascii_case(&base_component.as_os_str().to_string_lossy()) => {}
+                _ => return false,
+            }
+        }
+        true
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Helpers de resolución/normalización de rutas (equivalente a path.resolve).
 // ---------------------------------------------------------------------------
 
 /// path.resolve(): absoluto + normalizado. Usa canonicalize si la ruta existe;
-/// en caso contrario normaliza léxicamente (., .., cwd para relativas).
+/// en caso contrario normaliza léxicamente (., .., cwd para relativas) y
+/// canonicaliza el ancestro existente más profundo.
 fn resolve_path(path: &str) -> PathBuf {
     // Las rutas de dispositivo de Windows (\\.\PhysicalDriveN, \\.\C:) no se
     // pueden canonicalizar ("Función incorrecta") y al normalizarlas por
@@ -501,7 +530,34 @@ fn resolve_path(path: &str) -> PathBuf {
             .unwrap_or_else(|_| PathBuf::from("."))
             .join(p)
     };
-    normalize_lexical(&absolute)
+    let normalized = normalize_lexical(&absolute);
+    canonicalize_existing_ancestor(&normalized)
+}
+
+/// Canonicaliza el ancestro existente más profundo y vuelve a añadir el resto
+/// de componentes. Así una ruta todavía inexistente bajo una base existente
+/// comparte la grafía canónica de la base (en Windows, el nombre largo en
+/// lugar del nombre corto 8.3) y la comprobación de contención no falla por
+/// una diferencia de grafía.
+fn canonicalize_existing_ancestor(path: &Path) -> PathBuf {
+    let mut current = path;
+    let mut suffix: Vec<&std::ffi::OsStr> = Vec::new();
+    loop {
+        if let Ok(canonical) = std::fs::canonicalize(current) {
+            let mut out = strip_verbatim(canonical);
+            for part in suffix.iter().rev() {
+                out.push(part);
+            }
+            return out;
+        }
+        match (current.parent(), current.file_name()) {
+            (Some(parent), Some(name)) => {
+                suffix.push(name);
+                current = parent;
+            }
+            _ => return path.to_path_buf(),
+        }
+    }
 }
 
 /// Colapsa `.` / `..` sin tocar el sistema de archivos.
@@ -857,6 +913,32 @@ mod tests {
             ensure_path_inside_base(&base_s, &sibling.to_string_lossy()).is_err(),
             "el prefijo textual no basta: debe ser un descendiente real"
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn ensure_path_inside_base_accepts_alternative_case_of_existing_base() {
+        // Regresión CI: %TEMP% en los runners usa el nombre corto 8.3
+        // (RUNNER~1). La base se canonicalizaba al nombre largo, pero el hijo
+        // inexistente conservaba la grafía corta y la contención fallaba.
+        let base = std::env::temp_dir().join(format!("zainder-case-base-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("crear base temporal");
+
+        let canonical = strip_verbatim(std::fs::canonicalize(&base).expect("canonicalizar"));
+        let alternate = canonical.to_string_lossy().to_ascii_lowercase();
+        let candidate = Path::new(&alternate).join("imagen_inexistente.img");
+        let resolved = ensure_path_inside_base(&alternate, &candidate.to_string_lossy())
+            .expect("un hijo inexistente de una base existente debe aceptarse");
+        assert!(resolved.ends_with("imagen_inexistente.img"));
+
+        let sibling = format!("{alternate}-evil");
+        assert!(
+            ensure_path_inside_base(&alternate, &sibling).is_err(),
+            "un hermano con prefijo textual no debe aceptarse"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

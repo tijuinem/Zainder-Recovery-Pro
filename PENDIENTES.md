@@ -82,6 +82,17 @@ necesario y una **prioridad** orientativa.
 - [x] **Acciones actualizadas**: `actions/checkout`, `actions/setup-node` y
   `actions/upload-artifact` pasan a `v7` para eliminar el aviso de Node.js 20
   obsoleto en los runners.
+- [x] **Arreglo de rutas con nombre corto 8.3**: con `npm ci` ya resuelto, las
+  pruebas Rust fallaron en CI (9 de 149) con `BOUNDS_EXCEEDED` en tests que
+  escriben en `%TEMP%`. En los runners `%TEMP%` usa el nombre corto 8.3
+  (`C:\Users\RUNNER~1\...`): `resolve_path` canonicalizaba la base al nombre
+  largo, pero un hijo aún inexistente conservaba la grafía corta y
+  `ensure_path_inside_base` lo rechazaba. Ahora `resolve_path` canonicaliza el
+  ancestro existente más profundo y conserva el sufijo, y la contención compara
+  componentes sin distinguir mayúsculas en Windows. Nueva regresión
+  `ensure_path_inside_base_accepts_alternative_case_of_existing_base`; las
+  pruebas se validaron con `TEMP`/`TMP` apuntando a una ruta corta 8.3 real
+  (**149 pasan / 2 ignoradas**).
 
 ## Hecho en la pasada del 2026-12-15
 
