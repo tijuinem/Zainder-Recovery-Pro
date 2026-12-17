@@ -20,16 +20,19 @@ jobs:
         shell: pwsh
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
       - name: Instalar dependencias del frontend
-        run: npm ci
+        # better-sqlite3 incluye binarios precompilados para win32-x64. Sin
+        # `--ignore-scripts`, npm lanza su `node-gyp rebuild` implícito y falla
+        # en los runners con Visual Studio 18, que node-gyp 11 aún no reconoce.
+        run: npm ci --ignore-scripts
 
       - name: Comprobar tipos del frontend
         run: npm run lint
@@ -78,7 +81,7 @@ jobs:
           $lines | Tee-Object -FilePath SHA256SUMS.txt
 
       - name: Subir artefactos
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zainder-recovery-pro
           path: |

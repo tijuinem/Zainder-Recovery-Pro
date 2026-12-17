@@ -66,6 +66,23 @@ necesario y una **prioridad** orientativa.
   warnings`, `cargo test --all-targets` **148 pasan / 2 ignoradas**,
   `npx tauri build` y prueba real de la ventana de PayPal en escritorio.
 
+## Publicación en GitHub (2026-12-17)
+
+- [x] **Subida inicial**: repositorio público
+  `https://github.com/tijuinem/Zainder-Recovery-Pro`, rama `main`, commit
+  `b3702c2` con 148 archivos. Quedan fuera del historial `data/`, `release/`,
+  `node_modules/`, `dist/` y `src-tauri/target/` por `.gitignore`.
+- [x] **Arreglo de CI**: el primer workflow falló en `npm ci` porque npm lanza
+  el `node-gyp rebuild` implícito de `better-sqlite3` y los runners con Visual
+  Studio 18 no son reconocidos por node-gyp 11. El paquete ya incluye binarios
+  precompilados `win32-x64`, así que CI y Release instalan con
+  `npm ci --ignore-scripts`. Verificado en local con Node 22.24.0/npm 10.9.9:
+  instalación, `npm test` **36/36** y `npm run build` correctos sin compilar
+  `better-sqlite3`.
+- [x] **Acciones actualizadas**: `actions/checkout`, `actions/setup-node` y
+  `actions/upload-artifact` pasan a `v7` para eliminar el aviso de Node.js 20
+  obsoleto en los runners.
+
 ## Hecho en la pasada del 2026-12-15
 
 - [x] **Atributos ATA de interfaz y mecánica (WD/Seagate)** (2026-12-15):
